@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>Couloir</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07090f">
@@ -14,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Jeu d'action en vue du dessus : le héros se déplace latéralement en bas d'un couloir et tire automatiquement sur des vagues d'ennemis qui arrivent en chaîne. On gagne de l'expérience, des caisses d'armes et des améliorations de statistiques, avec des boss toutes les 5 vagues. Style néon sombre, proche d'un shoot'em up ou d'un survivor-like.">
 <style>
-:root{--bg:#07090f;--ink:#e8ecff;--mut:#8b94b8;--acc:#5ec8ff;--gold:#ffd24a;--bad:#ff5d6c;--panel:#12182c;--line:#2c3866}
+:root{color-scheme:dark;--bg:#07090f;--ink:#e8ecff;--mut:#8b94b8;--acc:#5ec8ff;--gold:#ffd24a;--bad:#ff5d6c;--panel:#12182c;--line:#2c3866}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overscroll-behavior:none;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 body{display:flex;align-items:center;justify-content:center}
@@ -55,9 +56,10 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
+<div id="probe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
 <div id="wrap">
   <canvas id="cv"></canvas>
-  <div id="hudbtns" class="hidden"><button id="btnSnd" title="Son (M)">🔊</button><button id="btnPause" title="Pause (P)">⏸</button></div>
+  <div id="hudbtns" class="hidden"><button id="btnFs" title="Plein écran">⛶</button><button id="btnSnd" title="Son (M)">🔊</button><button id="btnPause" title="Pause (P)">⏸</button></div>
 
   <div id="menu" class="ov">
     <h1>COULOIR</h1>
@@ -66,7 +68,7 @@ button:disabled{opacity:.4;cursor:default}
     <p>← → ou Q / D pour bouger · tir automatique<br>Sur mobile : glissez le doigt sur l'écran</p>
     <p>Armes de cette partie : <span id="wsum"></span></p>
     <div class="row"><button id="btnPlay" class="primary">Jouer</button></div>
-    <div class="row"><button id="btnWeapons">⚔ Choisir les armes</button><button id="btnUpgr">★ Améliorations</button></div>
+    <div class="row"><button id="btnWeapons">⚔ Choisir les armes</button><button id="btnUpgr">★ Améliorations</button><button id="btnFsMenu">⛶ Plein écran</button></div>
     <p>Éclats : <span class="gold" id="mGold">0</span> · Record : <span id="mBest">0</span> · Vague max : <span id="mWave">0</span></p>
   </div>
 
@@ -115,9 +117,9 @@ let S=1;
 
 /* ---------- Sauvegarde (progression permanente) ---------- */
 const SAVE_KEY='couloir-save-v1';
-const save={gold:0,best:0,bestWave:0,up:{hp:0,dmg:0,rate:0,spd:0,crit:0,armor:0,regen:0,heal:0,magnet:0,ap:0,loot:0,start:0,gold:0},sel:null};
+const save={gold:0,best:0,bestWave:0,up:{hp:0,dmg:0,rate:0,spd:0,crit:0,armor:0,regen:0,heal:0,magnet:0,ap:0,loot:0,start:0,gold:0},sel:null,fs:false};
 try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(s){save.gold=s.gold|0;save.best=s.best|0;save.bestWave=s.bestWave|0;save.sel=Array.isArray(s.sel)?s.sel.slice(0,2):null;for(const k in save.up)save.up[k]=(s.up&&s.up[k])|0;if(s.up&&s.up.loot===undefined)save.up.loot=s.up.xp|0;}}catch(e){}
+  if(s){save.gold=s.gold|0;save.best=s.best|0;save.bestWave=s.bestWave|0;save.sel=Array.isArray(s.sel)?s.sel.slice(0,2):null;save.fs=!!s.fs;for(const k in save.up)save.up[k]=(s.up&&s.up[k])|0;if(s.up&&s.up.loot===undefined)save.up.loot=s.up.xp|0;}}catch(e){}
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
 const META=[
   {id:'hp',name:'Constitution',desc:'+12 PV max',base:25,max:15},
@@ -618,12 +620,15 @@ function frame(ts){
 
 /* ---------- Interface ---------- */
 function resize(){
-  let w=Math.floor(Math.min(innerWidth,innerHeight*W/H));if(w<200)w=200;
+  const cs=getComputedStyle($('probe')),it=parseFloat(cs.paddingTop)||0,ir=parseFloat(cs.paddingRight)||0,ib=parseFloat(cs.paddingBottom)||0,il=parseFloat(cs.paddingLeft)||0;
+  document.body.style.padding=it+'px '+ir+'px '+ib+'px '+il+'px';
+  let w=Math.floor(Math.min(innerWidth-il-ir,(innerHeight-it-ib)*W/H));if(w<200)w=200;
   const h=Math.floor(w*H/W),dpr=Math.min(window.devicePixelRatio||1,2);
   wrap.style.width=w+'px';wrap.style.height=h+'px';wrap.style.fontSize=(w/480*16)+'px';
   cv.width=Math.floor(w*dpr);cv.height=Math.floor(h*dpr);S=cv.width/W;}
 function renderMenu(){
   $('mGold').textContent=save.gold;$('mBest').textContent=save.best;$('mWave').textContent=save.bestWave;
+  $('btnFsMenu').textContent='⛶ Plein écran'+(save.fs?' ✓':'');
   $('wsum').innerHTML=save.sel.map(id=>{const W_=WEAPONS[id];return `<b style="color:${W_.col}">${W_.name}</b>`;}).join(' + ');}
 function renderWeapons(){
   $('wsel').innerHTML=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id];
@@ -643,9 +648,16 @@ function startGame(){
 function setPause(on){
   if(on&&G.state==='play'){G.state='pause';$('pause').classList.remove('hidden');}
   else if(!on&&G.state==='pause'){G.state='play';$('pause').classList.add('hidden');}}
+function fsOn(){return!!(document.fullscreenElement||document.webkitFullscreenElement);}
+function fsSupported(){const e=document.documentElement;return!!(e.requestFullscreen||e.webkitRequestFullscreen);}
+function goFullscreen(){const e=document.documentElement;try{const r=(e.requestFullscreen||e.webkitRequestFullscreen).call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{});}catch(_){}}
+function leaveFullscreen(){try{const r=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(r&&r.catch)r.catch(()=>{});}catch(_){}}
+function toggleFullscreen(){if(fsOn())leaveFullscreen();else goFullscreen();}
 function setMute(m){muted=m;$('btnSnd').textContent=muted?'🔇':'🔊';}
 
-$('btnPlay').onclick=startGame;
+$('btnPlay').onclick=()=>{if(save.fs&&!fsOn()&&fsSupported())goFullscreen();startGame();};
+$('btnFs').onclick=e=>{e.currentTarget.blur();toggleFullscreen();};
+$('btnFsMenu').onclick=e=>{e.currentTarget.blur();save.fs=!fsOn();persist();toggleFullscreen();renderMenu();};
 $('btnAgain').onclick=startGame;
 $('btnMenu').onclick=showMenu;
 $('btnWeapons').onclick=()=>{showScreen('weapons');renderWeapons();};
@@ -685,6 +697,8 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 addEventListener('blur',()=>{keys.left=keys.right=false;ptr=null;setPause(true);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);});
 addEventListener('resize',resize);
+document.addEventListener('fullscreenchange',()=>setTimeout(resize,50));document.addEventListener('webkitfullscreenchange',()=>setTimeout(resize,50));
+if(!fsSupported()){$('btnFs').style.display='none';$('btnFsMenu').style.display='none';}
 
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
