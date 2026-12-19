@@ -49,6 +49,8 @@ button:disabled{opacity:.4;cursor:default}
 #wsel{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.4em}
 .wopt{text-align:left;padding:.4em .6em;font-size:.82em}.wopt b{display:block}.wopt span{color:var(--mut);font-size:.9em}
 .wopt.on{border-color:var(--acc);background:#1f3a6e}
+.ov.top{justify-content:flex-start}
+#wsum b{margin:0 .15em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -62,11 +64,24 @@ button:disabled{opacity:.4;cursor:default}
     <p>Tenez la ligne. Les ennemis arrivent en chaîne, vous êtes seul au bout du couloir.</p>
     <p>Les ennemis nimbés d'un halo portent un bonus : <b style="color:#5ec8ff">✦</b> amélioration, <b style="color:#ffb03c">▣</b> niveau d'arme. Le bonus (tiré au hasard à chaque partie) est écrit au-dessus de l'ennemi. Tuez-le, puis ramassez le butin avant qu'il ne sorte de l'écran. Chaque phase se termine par une vague d'assaut qui cache toujours un bonus, et chaque boss vaincu offre un boost spécial.</p>
     <p>← → ou Q / D pour bouger · tir automatique<br>Sur mobile : glissez le doigt sur l'écran</p>
-    <p>Choisissez les 2 armes de cette partie (niveau 1 au départ) :</p>
-    <div id="wsel"></div>
+    <p>Armes de cette partie : <span id="wsum"></span></p>
     <div class="row"><button id="btnPlay" class="primary">Jouer</button></div>
+    <div class="row"><button id="btnWeapons">⚔ Choisir les armes</button><button id="btnUpgr">★ Améliorations</button></div>
     <p>Éclats : <span class="gold" id="mGold">0</span> · Record : <span id="mBest">0</span> · Vague max : <span id="mWave">0</span></p>
+  </div>
+
+  <div id="weapons" class="ov top hidden">
+    <h2>Choisissez 2 armes</h2>
+    <p>Elles démarrent au niveau 1 et ce sont les seules que vous pourrez améliorer pendant la partie. Un nouveau choix remplace la plus ancienne des deux. Les armes de courte portée sont plus difficiles à manier.</p>
+    <div id="wsel"></div>
+    <div class="row"><button id="btnWBack" class="primary">Valider</button></div>
+  </div>
+
+  <div id="upgr" class="ov top hidden">
+    <h2>Améliorations permanentes</h2>
+    <p>Éclats : <span class="gold" id="uGold">0</span> · les éclats se gagnent en jouant</p>
     <div id="shop"></div>
+    <div class="row"><button id="btnUBack" class="primary">Retour</button></div>
   </div>
 
   <div id="lvl" class="ov hidden">
@@ -84,7 +99,7 @@ button:disabled{opacity:.4;cursor:default}
   <div id="over" class="ov hidden">
     <h2 style="color:var(--bad)">Vous êtes tombé</h2>
     <div id="stats"></div>
-    <div class="row"><button id="btnAgain" class="primary">Rejouer</button><button id="btnMenu">Améliorations</button></div>
+    <div class="row"><button id="btnAgain" class="primary">Rejouer</button><button id="btnMenu">Menu</button></div>
   </div>
 </div>
 
@@ -100,19 +115,26 @@ let S=1;
 
 /* ---------- Sauvegarde (progression permanente) ---------- */
 const SAVE_KEY='couloir-save-v1';
-const save={gold:0,best:0,bestWave:0,up:{hp:0,dmg:0,rate:0,spd:0,loot:0},sel:null};
+const save={gold:0,best:0,bestWave:0,up:{hp:0,dmg:0,rate:0,spd:0,crit:0,armor:0,regen:0,heal:0,magnet:0,ap:0,loot:0,start:0,gold:0},sel:null};
 try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
   if(s){save.gold=s.gold|0;save.best=s.best|0;save.bestWave=s.bestWave|0;save.sel=Array.isArray(s.sel)?s.sel.slice(0,2):null;for(const k in save.up)save.up[k]=(s.up&&s.up[k])|0;if(s.up&&s.up.loot===undefined)save.up.loot=s.up.xp|0;}}catch(e){}
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
 const META=[
-  {id:'hp',name:'Constitution',desc:'+12 PV max par niveau',base:25},
-  {id:'dmg',name:'Force',desc:'+6 % de dégâts par niveau',base:30},
-  {id:'rate',name:'Cadence',desc:'+5 % de cadence par niveau',base:30},
-  {id:'spd',name:'Agilité',desc:'+4 % de vitesse par niveau',base:20},
-  {id:'loot',name:'Flair',desc:'+6 % de chance d\'ennemis porteurs de bonus par niveau',base:35}
+  {id:'hp',name:'Constitution',desc:'+12 PV max',base:25,max:15},
+  {id:'dmg',name:'Force',desc:'+6 % de dégâts',base:30,max:15},
+  {id:'rate',name:'Cadence',desc:'+5 % de cadence de tir',base:30,max:15},
+  {id:'spd',name:'Agilité',desc:'+4 % de vitesse de déplacement',base:20,max:10},
+  {id:'crit',name:'Œil de lynx',desc:'+1 % de coups critiques',base:35,max:15},
+  {id:'armor',name:'Plaques',desc:'-1,5 % de dégâts reçus',base:40,max:10},
+  {id:'regen',name:'Régénération',desc:'+0,1 PV par seconde',base:40,max:10},
+  {id:'heal',name:'Infirmerie',desc:'Les croix rouges soignent 0,5 PV de plus',base:30,max:10},
+  {id:'magnet',name:'Aimant',desc:'+5 % de portée de ramassage',base:20,max:10},
+  {id:'ap',name:'Munitions perforantes',desc:'Ignore 0,5 point d\'armure ennemie',base:45,max:10},
+  {id:'loot',name:'Flair',desc:'+6 % de chance d\'ennemis porteurs de bonus',base:35,max:10},
+  {id:'start',name:'Armes aguerries',desc:'+1 niveau de départ pour vos 2 armes',base:80,max:10},
+  {id:'gold',name:'Chasseur de primes',desc:'+8 % d\'éclats gagnés',base:50,max:10}
 ];
-const META_MAX=10;
-const metaCost=m=>Math.round(m.base*Math.pow(1.55,save.up[m.id]));
+const metaCost=m=>Math.round(m.base*Math.pow(1.45,save.up[m.id]));
 
 /* ---------- Armes ---------- */
 const WEAPONS={
@@ -177,7 +199,7 @@ function newGame(){
   G={state:'play',t:0,scroll:0,wave:1,waveT:0,phase:'stream',bossAlive:false,spawnT:1,formT:9,score:0,kills:0,gold:0,sinceCrate:0,sinceStat:0,sinceWeapon:0,rewardAlt:0,pendingBoost:false,
     enemies:[],bullets:[],eb:[],orbs:[],crates:[],parts:[],texts:[],bolts:[],rings:[],toasts:[],shake:0,banner:null,opts:[],
     p:{x:W/2,y:H-64,hp,max:hp,inv:0,dmg:1+0.06*U.dmg,rate:1+0.05*U.rate,spd:1+0.04*U.spd,
-       ap:0,healBonus:0,luck:1+0.06*U.loot,crit:0.05,regen:0,magnet:1,pierce:0,armor:0,st:{},weapons:save.sel.map(id=>({id,lvl:1,cd:0.2,boost:{dmg:1,rate:0,extra:0,crit:0}}))}};
+       ap:0.5*U.ap,healBonus:0.5*U.heal,luck:1+0.06*U.loot,crit:0.05+0.01*U.crit,regen:0.1*U.regen,magnet:1+0.05*U.magnet,pierce:0,armor:0.015*U.armor,st:{},weapons:save.sel.map(id=>({id,lvl:1+U.start,cd:0.2,boost:{dmg:1,rate:0,extra:0,crit:0}}))}};
   banner('VAGUE 1','#5ec8ff');
 }
 const phaseMul=()=>Math.pow(1.09,G.wave-1);
@@ -355,7 +377,7 @@ function chooseBoost(i){
 /* ---------- Fin de partie ---------- */
 function gameOver(){
   if(G.state==='over')return;G.state='over';sfx('boom');
-  const bonus=G.wave*4,earned=G.gold+bonus;
+  const bonus=G.wave*4,earned=Math.round((G.gold+bonus)*(1+0.08*save.up.gold));
   save.gold+=earned;save.best=Math.max(save.best,G.score);save.bestWave=Math.max(save.bestWave,G.wave);persist();
   $('stats').innerHTML=`<span>Score</span><b>${G.score}</b><span>Vague atteinte</span><b>${G.wave}</b><span>Ennemis tués</span><b>${G.kills}</b>
     <span>Améliorations</span><b>${Object.values(G.p.st).reduce((a,b)=>a+b,0)}</b><span>Éclats gagnés</span><b class="gold">+${earned}</b>`;
@@ -601,19 +623,22 @@ function resize(){
   wrap.style.width=w+'px';wrap.style.height=h+'px';wrap.style.fontSize=(w/480*16)+'px';
   cv.width=Math.floor(w*dpr);cv.height=Math.floor(h*dpr);S=cv.width/W;}
 function renderMenu(){
-  $('wsel').innerHTML=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id];
-    return `<button class="wopt${save.sel.includes(id)?' on':''}" data-w="${id}"><b style="color:${W_.col}">${W_.name}</b><span>${W_.desc}</span></button>`;}).join('');
   $('mGold').textContent=save.gold;$('mBest').textContent=save.best;$('mWave').textContent=save.bestWave;
-  $('shop').innerHTML=META.map(m=>{const lv=save.up[m.id],max=lv>=META_MAX,c=metaCost(m);
-    return `<div class="shoprow"><div class="t"><b>${m.name} · niv ${lv}/${META_MAX}</b><span>${m.desc}</span></div>
+  $('wsum').innerHTML=save.sel.map(id=>{const W_=WEAPONS[id];return `<b style="color:${W_.col}">${W_.name}</b>`;}).join(' + ');}
+function renderWeapons(){
+  $('wsel').innerHTML=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id];
+    return `<button class="wopt${save.sel.includes(id)?' on':''}" data-w="${id}"><b style="color:${W_.col}">${W_.name}</b><span>${W_.desc}</span></button>`;}).join('');}
+function renderShop(){
+  $('uGold').textContent=save.gold;
+  $('shop').innerHTML=META.map(m=>{const lv=save.up[m.id],max=lv>=m.max,c=metaCost(m);
+    return `<div class="shoprow"><div class="t"><b>${m.name} · niv ${lv}/${m.max}</b><span>${m.desc}${lv?' (actuel : x'+lv+')':''}</span></div>
       <button data-meta="${m.id}" ${max||save.gold<c?'disabled':''}>${max?'Max':'◆ '+c}</button></div>`;}).join('');}
+function showScreen(id){for(const x of['menu','weapons','upgr','over','pause','lvl'])$(x).classList.toggle('hidden',x!==id);}
 function showMenu(){
-  newGame();G.state='menu';
-  for(const id of['over','pause','lvl'])$(id).classList.add('hidden');
-  $('hudbtns').classList.add('hidden');$('menu').classList.remove('hidden');renderMenu();}
+  newGame();G.state='menu';showScreen('menu');
+  $('hudbtns').classList.add('hidden');renderMenu();}
 function startGame(){
-  audioInit();newGame();
-  for(const id of['menu','over','pause','lvl'])$(id).classList.add('hidden');
+  audioInit();newGame();showScreen(null);
   $('hudbtns').classList.remove('hidden');}
 function setPause(on){
   if(on&&G.state==='play'){G.state='pause';$('pause').classList.remove('hidden');}
@@ -623,16 +648,20 @@ function setMute(m){muted=m;$('btnSnd').textContent=muted?'🔇':'🔊';}
 $('btnPlay').onclick=startGame;
 $('btnAgain').onclick=startGame;
 $('btnMenu').onclick=showMenu;
+$('btnWeapons').onclick=()=>{showScreen('weapons');renderWeapons();};
+$('btnUpgr').onclick=()=>{showScreen('upgr');renderShop();};
+$('btnWBack').onclick=()=>{showScreen('menu');renderMenu();};
+$('btnUBack').onclick=()=>{showScreen('menu');renderMenu();};
 $('btnResume').onclick=()=>setPause(false);
 $('btnQuit').onclick=()=>{if(G.state==='pause'){G.state='play';$('pause').classList.add('hidden');gameOver();}};
 $('btnPause').onclick=e=>{e.currentTarget.blur();setPause(G.state==='play');};
 $('btnSnd').onclick=e=>{e.currentTarget.blur();audioInit();setMute(!muted);};
 $('cards').onclick=e=>{const b=e.target.closest('.card');if(b)chooseBoost(+b.dataset.i);};
 $('wsel').onclick=e=>{const b=e.target.closest('button[data-w]');if(!b)return;const id=b.dataset.w;
-  if(!save.sel.includes(id)){save.sel.push(id);if(save.sel.length>2)save.sel.shift();persist();renderMenu();}};
+  if(!save.sel.includes(id)){save.sel.push(id);if(save.sel.length>2)save.sel.shift();persist();renderWeapons();}};
 $('shop').onclick=e=>{const b=e.target.closest('button[data-meta]');if(!b)return;
   const m=META.find(x=>x.id===b.dataset.meta),c=metaCost(m);
-  if(save.up[m.id]<META_MAX&&save.gold>=c){save.gold-=c;save.up[m.id]++;persist();renderMenu();}};
+  if(save.up[m.id]<m.max&&save.gold>=c){save.gold-=c;save.up[m.id]++;persist();renderShop();}};
 
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
@@ -641,7 +670,7 @@ addEventListener('keydown',e=>{
   else if(G.state==='boost'&&'123'.includes(k)&&k.length===1)chooseBoost(+k-1);
   else if(k==='p'||k==='escape')setPause(G.state==='play'?true:G.state==='pause'?false:null);
   else if(k==='m')setMute(!muted);
-  else if((k==='enter'||k===' ')&&G.state==='menu'){e.preventDefault();startGame();}
+  else if((k==='enter'||k===' ')&&G.state==='menu'&&!$('menu').classList.contains('hidden')){e.preventDefault();startGame();}
   else if((k==='enter')&&!$('over').classList.contains('hidden'))startGame();
   audioInit();
 });
