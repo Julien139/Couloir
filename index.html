@@ -1017,6 +1017,7 @@ document.addEventListener('fullscreenchange',()=>setTimeout(resize,50));document
 
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(G&&G.state==='menu'&&!window.__rl){window.__rl=1;location.reload();}});
 resize();showMenu();requestAnimationFrame(frame);
 </script>
 </body>
