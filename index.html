@@ -274,10 +274,10 @@ function newGame(){
        ap:0,healBonus:0,luck:1,crit:0.05,regen:0,magnet:1,pierce:0,armor:0,st:{},weapons:save.sel.map(id=>({id,lvl:1,l0:1,dr:[],cd:0.2,boost:{dmg:1,rate:0,extra:0,crit:0}}))}};
   banner('VAGUE 1','#5ec8ff');
 }
-const phaseMul=()=>Math.pow(1.11,G.wave-1);
-const dmgMul=()=>Math.pow(1.07,G.wave-1);
-const hpMul=()=>(1+0.25*(G.wave-1))*phaseMul();
-const speedMul=()=>Math.min(1.7,1+0.02*(G.wave-1));
+const phaseMul=()=>Math.pow(1.05,G.wave-1);
+const dmgMul=()=>Math.pow(1.05,G.wave-1);
+const hpMul=()=>phaseMul();
+const speedMul=()=>Math.min(1.5,1+0.012*(G.wave-1));
 const TIER_COL=['#9aa7c7','#4fd17a','#4fc3ff','#a77bff','#ff6bd6','#ff9a3c','#ff4d4d','#ffd24a','#35f0d0','#ffffff'];
 const tierColor=w=>{const P=byId(PALS,save.eq.en);return P.rainbow?`hsl(${(w*36+(G?G.t:0)*70)%360},95%,62%)`:P.cols[(w-1)%10];};
 function banner(t,c){G.banner={t,c:c||'#fff',life:2.2};}
