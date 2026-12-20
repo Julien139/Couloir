@@ -403,10 +403,10 @@ function aimFrom(ox,oy){let t=null,bd=1e9;for(const e of G.enemies){if(e.dead||e
 function shot(x,y,a,sp,dd,o){return bullet(x,y,Math.sin(a)*sp,-Math.cos(a)*sp,dd,o);}
 function novaBlast(w,R,dd){
   const p=G.p,B=w.boost,F=fl(w);let heal=0;
-  if(F.no_implode)for(const e of G.enemies){if(e.dead||e.k==='boss'||e.y<0)continue;const dx=p.x-e.x,dy=p.y-e.y;if(Math.hypot(dx,dy)<R*1.7){e.x=clamp(e.x+dx*0.45,LX+e.r,RX-e.r);e.y=Math.min(e.y+dy*0.35,p.y-40);}}
+  if(F.no_implode)for(const e of G.enemies){if(e.dead||e.k==='boss'||e.y<0||e.pcd>0)continue;const dx=p.x-e.x,dy=p.y-e.y;if(Math.hypot(dx,dy)<R*1.7){e.pcd=3;e.x=clamp(e.x+dx*0.45,LX+e.r,RX-e.r);e.y=Math.min(e.y+dy*0.35,p.y-40);}}
   for(const e of G.enemies){if(e.dead||e.y<-e.r)continue;
     if(Math.hypot(e.x-p.x,e.y-p.y)<R+e.r){const[v,c]=roll(dd,B.crit);damageEnemy(e,v,c);
-      if(F.no_push&&e.k!=='boss')e.y=Math.max(-e.r,e.y-100*RS());
+      if(F.no_push&&e.k!=='boss'&&!(e.pushCd>0)){e.pushCd=3;e.y=Math.max(-e.r,e.y-100*RS());}
       if(F.no_ice&&e.k!=='boss')e.slow=2.2;
       if(F.no_abs&&heal<6)heal++;}}
   if(heal)p.hp=Math.min(p.max,p.hp+heal*0.5);
@@ -478,7 +478,7 @@ function fireOnce(w){
         for(let k=0;k<=6;k++)pts.push({x:e.x+(k<6?rand(-14,14):0),y:e.y*k/6});
         G.bolts.push({pts,life:0.22});G.rings.push({x:e.x,y:e.y,r:6,max:R,life:0.25,col:'#d8e6ff'});
         for(const t of G.enemies){if(t.dead||t.y<0)continue;if(Math.hypot(t.x-e.x,t.y-e.y)<R+t.r){const[v,c]=roll(dd,B.crit);damageEnemy(t,v,c);
-          if(t.k!=='boss'&&Math.random()<(F.st_stun?1:0.2))t.stun=F.st_stun?1.2:0.8;}}
+          if(t.k!=='boss'&&Math.random()<(F.st_stun?1:0.2))stunE(t,F.st_stun?1.2:0.8);}}
         if(F.st_fork){const os=G.enemies.filter(o=>!o.dead&&o!==e&&o.y>0&&Math.hypot(o.x-e.x,o.y-e.y)<150*RS()).slice(0,2);
           for(const o of os){G.bolts.push({pts:[{x:e.x,y:e.y},{x:o.x,y:o.y}],life:0.18});const[v,c]=roll(dd*0.5,B.crit);damageEnemy(o,v,c);}}
         if(F.st_field)G.fx.push({k:'pud',x:e.x,y:e.y,r:R*0.9,t:0,life:4.5,tick:0,d:dd*0.4,pf:{},col:'#8ac4ff'});}
@@ -515,9 +515,11 @@ function arcFire(w){
   const frontier=[{x:p.x,y:p.y-16,first:true}];let count=0,last=null;
   while(frontier.length&&count<n){const cur=frontier.shift(),k=(F.ar_fork&&!cur.first)?2:1;
     for(let j=0;j<k&&count<n;j++){const e=nearest(cur,cur.first?range:chain);if(!e)break;
-      used.add(e);const[d,c]=roll(dmg,B.crit);damageEnemy(e,d,c);if(F.ar_stun&&e.k!=='boss'&&Math.random()<0.25)e.stun=0.6;
+      used.add(e);const[d,c]=roll(dmg,B.crit);damageEnemy(e,d,c);if(F.ar_stun&&e.k!=='boss'&&Math.random()<0.25)stunE(e,0.6);
       count++;last=e;G.bolts.push({pts:[{x:cur.x,y:cur.y},{x:e.x,y:e.y}],life:0.14});frontier.push(e);}}
   if(count){if(F.ar_end&&last)miniBoom(last.x,last.y,dmg*0.8,null);w.cd=ws.cd/(p.rate*(1+B.rate));sfx('zap');}else w.cd=0.1;}
+function stunE(e,d){if(e.k==='boss'||e.stun>0||e.stunCd>0)return;e.stun=Math.min(1,d);e.stunCd=e.stun+3;}
+function canPull(e,dt){if(e.pcd>0)return false;e.pt=(e.pt||0)+dt;if(e.pt>1){e.pcd=3;e.pt=0;return false;}return true;}
 function trueDmg(e,d){if(e.dead)return;e.hp-=d;e.flash=Math.max(e.flash,0.03);if(e.hp<=0)killEnemy(e);}
 function addPuddle(b){G.fx.push({k:'pud',x:b.x,y:b.y,r:b.puddle,t:0,life:(b.pf&&b.pf.po_cloud)?8:4.5,tick:0,d:b.dmg,pf:b.pf||{}});}
 function frostHit(e,b){
@@ -525,12 +527,12 @@ function frostHit(e,b){
   if(b.faoe)for(const o of G.enemies)if(!o.dead&&o!==e&&o.k!=='boss'&&Math.hypot(o.x-e.x,o.y-e.y)<55*RS())o.slow=Math.max(o.slow||0,1.5);
   e.frost=(e.frost||0)+1;
   if(e.frost>=(b.fdeep?3:5)){e.frost=0;const[v,c]=roll(b.dmg*3,b.cb);damageEnemy(e,v,c);G.rings.push({x:e.x,y:e.y,r:6,max:e.r+22,life:0.25,col:'#bfefff'});burst(e.x,e.y,8,'#bfefff',140);
-    if(e.k!=='boss')e.stun=0.6;if(b.fchain)miniBoom(e.x,e.y,b.dmg*2,e);}}
+    if(e.k!=='boss')stunE(e,0.6);if(b.fchain)miniBoom(e.x,e.y,b.dmg*2,e);}}
 function boomRocket(b){
   explode(b.x,b.y,b.splash,b.dmg,b.cb);
   if(b.cluster)for(let k=0;k<b.cluster;k++){const a=rand(0,6.283),r=rand(0.3,0.9)*b.splash;miniBoom(b.x+Math.cos(a)*r,b.y+Math.sin(a)*r,b.dmg*0.35,null);}
   if(b.napalm)G.fx.push({k:'pud',x:b.x,y:b.y,r:b.splash*0.7,t:0,life:4.5,tick:0,d:b.dmg*0.45,pf:{}});
-  if(b.shock)for(const e of G.enemies)if(!e.dead&&e.k!=='boss'&&Math.hypot(e.x-b.x,e.y-b.y)<b.splash+e.r)e.stun=0.8;}
+  if(b.shock)for(const e of G.enemies)if(!e.dead&&e.k!=='boss'&&Math.hypot(e.x-b.x,e.y-b.y)<b.splash+e.r)stunE(e,0.8);}
 function updateDrones(w,dt){
   const p=G.p,F=fl(w),ws=wstats('turret',w.lvl),n=ws.n+w.boost.extra;
   while(w.dr.length<n)w.dr.push({x:p.x,y:p.y});w.dr.length=n;
@@ -569,7 +571,7 @@ function updateFx(dt){
       if(f.t>10||f.y>H)f.dead=true;}
     else if(f.k==='hole'){const F=f.F||{};f.y+=(f.vy||0)*dt;
       const pull=F.ho_grav?200:100;
-      for(const e of G.enemies){if(e.dead||e.k==='boss'||e.y<0)continue;const dx=f.x-e.x,dy=f.y-e.y,d=Math.hypot(dx,dy);if(d<f.r*1.5&&d>4){e.x=clamp(e.x+dx/d*pull*dt,LX+e.r,RX-e.r);e.y+=dy/d*pull*dt;}}
+      for(const e of G.enemies){if(e.dead||e.k==='boss'||e.y<0)continue;const dx=f.x-e.x,dy=f.y-e.y,d=Math.hypot(dx,dy);if(d<f.r*1.5&&d>4&&canPull(e,dt)){e.x=clamp(e.x+dx/d*pull*dt,LX+e.r,RX-e.r);e.y+=dy/d*pull*dt;}}
       f.tick+=dt;if(f.tick>=0.3){f.tick=0;for(const e of G.enemies){if(!e.dead&&e.y>0&&Math.hypot(e.x-f.x,e.y-f.y)<f.r+e.r){const[v,c]=roll(f.d*0.35,f.cb);damageEnemy(e,v,c);}}}
       if(f.t>=f.life){for(const e of G.enemies){if(!e.dead&&e.y>0&&Math.hypot(e.x-f.x,e.y-f.y)<f.r*1.2+e.r){const[v,c]=roll(f.d*4,f.cb);damageEnemy(e,v,c);}}
         if(F.ho_eject){curB=null;curCb=f.cb;for(let k=0;k<12;k++){const a=k/12*6.283;bullet(f.x,f.y,Math.cos(a)*420,Math.sin(a)*420,f.d*0.4,{col:'#a57cff',r:4,life:0.7*RS()});}}
@@ -583,7 +585,7 @@ function updateFx(dt){
       const seg=(RX-LX)/f.n,u=clamp(f.t/f.dur,0,1);
       for(let i=0;i<f.n;i++){const x=LX+seg*(i+(f.dir>0?u:1-u));
         for(const e of G.enemies){if(e.dead||e.y<-e.r||e.swT>0)continue;if(Math.abs(e.x-x)<e.r+f.wd){const[v,c]=roll(f.d*p.dmg,f.cb);damageEnemy(e,v,c);e.swT=0.25;
-          if(F.ob_burn&&!e.dead)e.burn={t:3,dps:f.d*p.dmg*0.3};if(F.ob_stun&&e.k!=='boss')e.stun=0.4;}}}
+          if(F.ob_burn&&!e.dead)e.burn={t:3,dps:f.d*p.dmg*0.3};if(F.ob_stun&&e.k!=='boss')stunE(e,0.4);}}}
       if(f.t>=f.dur)f.dead=true;}}
   G.fx=G.fx.filter(f=>!f.dead);
   for(const l of G.later){l.t-=dt;if(l.t<=0){l.dead=true;l.fn();}}G.later=G.later.filter(l=>!l.dead);}
@@ -598,8 +600,7 @@ function drawZones(){
   /* flaques : fusionnées en une seule forme par couleur, dessinées derrière les ennemis */
   const groups={};
   for(const f of G.fx){if(f.k!=='pud')continue;const a=clamp((f.life-f.t)/1.2,0,1),col=f.col||'#7dff5a';
-    if(a<1){ctx.globalAlpha=0.3*a;ctx.fillStyle=col;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill();ctx.globalAlpha=0.7*a;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;}
-    else(groups[col]||(groups[col]=[])).push(f);}
+    (groups[col]||(groups[col]=[])).push({x:f.x,y:f.y,r:f.r*(0.35+0.65*a)});}
   for(const col in groups){mergedCircles(groups[col],col,0,0.28,false);mergedCircles(groups[col],col,2,0.7,true);}
   for(const r of G.rings){ctx.strokeStyle=r.col;ctx.globalAlpha=clamp(r.life/0.25,0,1)*0.6;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke();ctx.globalAlpha=1;}
   for(const f of G.fx){
@@ -777,7 +778,7 @@ const WSPEC={
  storm:[mf('st_fork','Foudre ramifiée','Se propage à 2 ennemis proches (50 %)'),
   mf('st_field','Champ électrique','Laisse une zone qui blesse (armure ignorée)'),
   mf('st_call','Tempête','Éclairs ×2, dégâts −35 % chacun'),
-  mf('st_stun','Paralysie','Étourdit toujours pendant 1,2 s'),
+  mf('st_stun','Paralysie','Étourdit 1 s à chaque éclair (puis 3 s de répit)'),
   mf('st_thor','Marteau','Vise les ennemis les plus résistants, dégâts ×2')],
  hole:[mf('ho_twin','Trous jumeaux','+1 trou noir',B=>{B.extra+=1;}),
   mf('ho_long','Singularité stable','Dure 5 s au lieu de 3'),
@@ -988,7 +989,7 @@ function update(dt){
   for(const e of G.enemies){
     if(e.dead)continue;
     if(e.burn){e.burn.t-=dt;trueDmg(e,e.burn.dps*dt);if(e.burn.t<=0)e.burn=null;if(e.dead)continue;}
-    if(e.slow>0)e.slow-=dt;if(e.stun>0)e.stun-=dt;if(e.swT>0)e.swT-=dt;if(e.mark>0)e.mark-=dt;if(e.acid>0)e.acid-=dt;if(e.deepT>0)e.deepT-=dt;
+    if(e.slow>0)e.slow-=dt;if(e.stun>0)e.stun-=dt;if(e.stunCd>0)e.stunCd-=dt;if(e.pcd>0)e.pcd-=dt;if(e.pushCd>0)e.pushCd-=dt;if(e.swT>0)e.swT-=dt;if(e.mark>0)e.mark-=dt;if(e.acid>0)e.acid-=dt;if(e.deepT>0)e.deepT-=dt;
     const edt=dt*(e.k==='boss'?(e.slow>0?0.7:1):(e.stun>0?0:(e.slow>0?(e.deepT>0?0.25:0.45):1)));
     e.t+=edt;e.flash=Math.max(0,e.flash-dt);const sp=e.spd*sm;
     switch(e.k){
