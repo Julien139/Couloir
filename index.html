@@ -35,7 +35,7 @@ button:disabled{opacity:.4;cursor:default}
 .card i{display:block;font-style:normal;color:var(--acc);font-size:.8em;margin-top:.2em}
 .card.w{border-color:#a8782a}
 .card kbd{float:right;color:var(--mut);font:inherit;font-size:.8em}
-#hudbtns{position:absolute;top:calc(env(safe-area-inset-top,0px) + .1em);right:.2em;display:flex}
+#hudbtns{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8.2em);right:.2em;display:flex}
 #hudbtns button,#hudbtns button:hover:not(:disabled){width:3.6em;height:3.6em;padding:0;background:none;border:none;color:#fff;display:flex;align-items:center;justify-content:center;opacity:.92}
 #hudbtns svg{width:2.2em;height:2.2em}
 #stats{display:grid;grid-template-columns:auto auto;gap:.2em 1.2em;text-align:left;font-size:.95em}
@@ -1043,19 +1043,21 @@ function drawPlayer(){
   ctx.globalAlpha=1;}
 function drawHUD(){
   const p=G.p;ctx.save();ctx.translate(0,SAFE_T);
-  ctx.fillStyle='#000a';ctx.fillRect(52,12,150,13);
-  ctx.fillStyle=p.hp<p.max*0.3?'#ff4d5e':'#35e08a';ctx.fillRect(52,12,150*clamp(p.hp/p.max,0,1),13);
-  ctx.strokeStyle='#4fd8ff99';ctx.lineWidth=1.2;ctx.strokeRect(52,12,150,13);
-  ctx.font='700 11px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.textAlign='left';ctx.fillStyle='#fff';ctx.fillText(Math.ceil(p.hp)+' / '+p.max,57,22.5);
-  ctx.font='700 14px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.fillStyle='#e8ecff';ctx.fillText('Score '+G.score,52,45);
-  ctx.fillStyle='#ffc43a';ctx.font='700 12px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.fillText('◆ '+fmt(G.gold),52,62);
-  ctx.textAlign='center';ctx.fillStyle=tierColor(G.wave);ctx.font='700 13px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.fillText('VAGUE '+G.wave,W/2+60,45);
-  if(G.phase==='surge'){ctx.fillStyle='#ff9a5e';ctx.fillText('ASSAUT',W/2+60,62);}
-  else if(!G.bossAlive){ctx.fillStyle='#fff2';ctx.fillRect(W/2+20,50,80,3);ctx.fillStyle='#5ec8ff';ctx.fillRect(W/2+20,50,80*clamp(G.waveT/WAVE_LEN,0,1),3);}
-  p.weapons.forEach((w,i)=>{const x=22,y=96+i*40,W_=WEAPONS[w.id];
+  const BW=RX-LX,FT=n=>'700 '+n+'px Bahnschrift,"Arial Narrow",system-ui,sans-serif';
+  ctx.fillStyle='#000a';ctx.fillRect(LX,8,BW,17);
+  ctx.fillStyle=p.hp<p.max*0.3?'#ff4d5e':'#35e08a';ctx.fillRect(LX,8,BW*clamp(p.hp/p.max,0,1),17);
+  ctx.strokeStyle='#4fd8ff99';ctx.lineWidth=1.2;ctx.strokeRect(LX,8,BW,17);
+  ctx.font=FT(12);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(Math.ceil(p.hp)+' / '+p.max,W/2,21);
+  ctx.textAlign='left';ctx.fillStyle='#ffc43a';ctx.font=FT(14);ctx.fillText('◆ '+fmt(G.gold),LX+4,46);
+  ctx.textAlign='right';ctx.fillStyle=tierColor(G.wave);ctx.font=FT(14);ctx.fillText('VAGUE '+G.wave,RX-4,46);
+  if(G.phase==='surge'){ctx.fillStyle='#ff9a5e';ctx.fillText('ASSAUT',RX-4,63);}
+  else if(!G.bossAlive){ctx.fillStyle='#fff2';ctx.fillRect(RX-84,52,80,3);ctx.fillStyle='#5ec8ff';ctx.fillRect(RX-84,52,80*clamp(G.waveT/WAVE_LEN,0,1),3);}
+  ctx.textAlign='center';ctx.font='800 34px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.lineWidth=4;ctx.strokeStyle='#000c';
+  ctx.strokeText(G.score,W/2,H-SAFE_T-SAFE_B-14);ctx.fillStyle='#e8ecff';ctx.fillText(G.score,W/2,H-SAFE_T-SAFE_B-14);
+  p.weapons.forEach((w,i)=>{const x=i?W-22:22,y=96,W_=WEAPONS[w.id];
     ctx.fillStyle='#000a';ctx.beginPath();ctx.arc(x,y,14,0,6.283);ctx.fill();
-    ctx.strokeStyle=W_.col;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=W_.col;ctx.font='700 13px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.fillText(W_.ic,x,y+4.5);
-    ctx.fillStyle='#fff';ctx.font='700 10px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.fillText('Niv '+w.lvl,x,y+27);});
+    ctx.strokeStyle=W_.col;ctx.lineWidth=2;ctx.stroke();ctx.textAlign='center';ctx.fillStyle=W_.col;ctx.font='700 13px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.fillText(W_.ic,x,y+4.5);
+    ctx.fillStyle='#fff';ctx.font='700 10px Bahnschrift,"Arial Narrow",system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('Niv '+w.lvl,x,y+27);});
   const boss=G.enemies.find(e=>e.k==='boss');
   if(boss){ctx.fillStyle='#000a';ctx.fillRect(W/2-130,70,260,10);ctx.fillStyle='#d33';ctx.fillRect(W/2-130,70,260*clamp(boss.hp/boss.max,0,1),10);
     ctx.strokeStyle='#fff4';ctx.strokeRect(W/2-130,70,260,10);}
