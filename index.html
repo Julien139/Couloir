@@ -298,7 +298,7 @@ function spawnEnemy(k,x,y){
   e.max=e.hp;G.enemies.push(e);return e;}
 function spawnBoss(){
   const n=G.wave/5,e=spawnEnemy('boss',W/2,-60);
-  e.hp=e.max=ET.boss.hp*(1+0.9*(n-1))*(1+0.1*(n-1))*phaseMul();e.hold=120;e.fire=1.5;e.pi=-1;e.ar=Math.round((6+3*n)*armorMul()*10)/10;G.bossAlive=true;banner('BOSS !','#ff5d6c');const av=Math.min(PATS.length,3+n);if(av>3)toast('Nouveau motif du boss : '+PAT_NAMES[av-1],'#ff9a5e',3.5);sfx('boom');}
+  const ef=n===1?0.5:(n===2?0.7:1);e.hp=e.max=ET.boss.hp*(1+0.9*(n-1))*(1+0.1*(n-1))*phaseMul()*ef;e.hold=120;e.fire=1.5;e.pi=-1;e.ar=Math.round((6+3*n)*armorMul()*(n<=2?ef:1)*10)/10;e.dmg=Math.max(1,Math.round(e.dmg*(n===1?0.7:(n===2?0.85:1))));G.bossAlive=true;banner('BOSS !','#ff5d6c');const av=Math.min(PATS.length,3+n);if(av>3)toast('Nouveau motif du boss : '+PAT_NAMES[av-1],'#ff9a5e',3.5);sfx('boom');}
 function spawnTable(w){
   const t=[['grunt',10]];
   if(w>=2)t.push(['runner',4+w*0.3]);
@@ -352,25 +352,25 @@ let curCb=0;
 const RS=()=>H/720;
 const WB={
   blaster:{n:1,nm:5,d:12,cd:0.43,cs:['dmg','rate','n','dmg','rate','dmg']},
-  shotgun:{n:3,nm:10,d:6,cd:0.8,R:270,Rm:1.7,cs:['dmg','n','rate','R','dmg','n']},
+  shotgun:{n:3,nm:10,d:8,cd:0.7,R:270,Rm:1.7,cs:['dmg','n','rate','R','dmg','n']},
   gatling:{n:1,nm:5,d:4,cd:0.1,cs:['rate','dmg','n','dmg','rate','dmg']},
   laser:{n:3,nm:20,d:30,cd:0.95,cs:['dmg','n','rate','dmg']},
   rocket:{n:1,nm:5,d:28,cd:1.5,R:55,Rm:2.7,cs:['dmg','R','rate','n','dmg']},
-  orbs:{n:1,nm:10,d:9,cd:0.35,R:58,Rm:1.6,cs:['dmg','n','R','dmg','n']},
+  orbs:{n:2,nm:10,d:13,cd:0.35,R:68,Rm:1.6,cs:['dmg','n','R','dmg','n']},
   arc:{n:2,nm:14,d:11,cd:0.9,R:300,Rm:1.6,cs:['dmg','n','rate','R','dmg','n']},
   homing:{n:1,nm:6,d:16,cd:1.1,cs:['dmg','n','rate','dmg']},
-  flame:{n:1,nm:5,d:2.4,cd:0.07,R:130,Rm:1.8,cs:['dmg','rate','R','dmg','n']},
-  nova:{n:0,nm:0,d:18,cd:3.2,R:110,Rm:2.5,cs:['dmg','R','rate','dmg']},
-  mines:{n:1,nm:6,d:50,cd:1.4,R:62,Rm:2.0,cs:['dmg','n','R','rate','dmg']},
+  flame:{n:1,nm:5,d:4.2,cd:0.08,R:165,Rm:1.8,cs:['dmg','rate','R','dmg','n']},
+  nova:{n:0,nm:0,d:32,cd:2.4,R:135,Rm:2.4,cs:['dmg','R','rate','dmg']},
+  mines:{n:1,nm:6,d:62,cd:1.2,R:72,Rm:2.0,cs:['dmg','n','R','rate','dmg']},
   boomerang:{n:1,nm:4,d:20,cd:1.6,R:330,Rm:1.7,cs:['dmg','R','n','rate','dmg']},
   turret:{n:1,nm:4,d:13,cd:0.3,R:380,Rm:1.7,cs:['dmg','rate','n','R','dmg']},
-  storm:{n:1,nm:8,d:26,cd:1.4,R:42,Rm:2.2,cs:['dmg','n','rate','R','dmg']},
-  hole:{n:1,nm:3,d:20,cd:5.5,R:50,Rm:1.7,cs:['dmg','R','rate','n','dmg']},
-  saw:{n:1,nm:5,d:14,cd:3.6,R:12,Rm:2.2,cs:['dmg','n','R','rate','dmg']},
-  poison:{n:1,nm:4,d:14,cd:1.4,R:34,Rm:2.4,cs:['dmg','R','n','rate','dmg']},
+  storm:{n:1,nm:8,d:30,cd:1.3,R:42,Rm:2.2,cs:['dmg','n','rate','R','dmg']},
+  hole:{n:1,nm:3,d:30,cd:4.5,R:50,Rm:1.7,cs:['dmg','R','rate','n','dmg']},
+  saw:{n:1,nm:5,d:22,cd:2.8,R:12,Rm:2.2,cs:['dmg','n','R','rate','dmg']},
+  poison:{n:1,nm:4,d:22,cd:1.2,R:44,Rm:2.4,cs:['dmg','R','n','rate','dmg']},
   frost:{n:1,nm:6,d:14,cd:0.6,R:380,Rm:1.6,cs:['dmg','n','rate','R','dmg']},
-  shield:{n:1,nm:6,d:20,cd:0.3,R:72,Rm:1.7,cs:['dmg','n','R','rate','dmg']},
-  orbital:{n:1,nm:4,d:16,cd:3.6,R:9,Rm:2.5,cs:['dmg','n','rate','R','dmg']}
+  shield:{n:2,nm:6,d:26,cd:0.3,R:84,Rm:1.7,cs:['dmg','n','R','rate','dmg']},
+  orbital:{n:1,nm:4,d:24,cd:3.0,R:9,Rm:2.5,cs:['dmg','n','rate','R','dmg']}
 };
 const gain=l=>0.06+0.0001*l; /* gain relatif par amélioration : toujours croissant avec le niveau, cumul multiplicatif */
 const _wc={};
