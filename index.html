@@ -884,7 +884,7 @@ let wSel=null,drag=null;
 function renderWeapons(){
   $('slots').innerHTML=[0,1].map(i=>{const W_=WEAPONS[save.sel[i]];
     return `<div class="slot" data-slot="${i}"><small>Arme ${i+1}</small><b style="color:${W_.col}">${W_.name}</b><span>${W_.desc}</span></div>`;}).join('');
-  $('wsel').innerHTML=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id],pos=save.sel.indexOf(id),ok=save.own.w.includes(id);
+  $('wsel').innerHTML=Object.keys(WEAPONS).sort((x,y)=>WCOST[x]-WCOST[y]).map(id=>{const W_=WEAPONS[id],pos=save.sel.indexOf(id),ok=save.own.w.includes(id);
     return `<div class="wopt${pos>=0?' on':''}${wSel===id?' pick':''}${ok?'':' lock'}" data-w="${id}"><b style="color:${W_.col}">${ok?'':'🔒 '}${W_.name}</b><span>${ok?(pos>=0?'Case '+(pos+1)+' · ':'')+W_.desc:'Verrouillée · ◆ '+fmt(WCOST[id])}</span></div>`;}).join('');}
 function assignWeapon(slot,id){
   if(!WEAPONS[id]||!save.own.w.includes(id))return;const other=1-slot;
@@ -900,9 +900,9 @@ function renderShop(){
   if(shopTab==='w')h=Object.keys(WEAPONS).sort((x,y)=>WCOST[x]-WCOST[y]).map(id=>{const W_=WEAPONS[id],own=save.own.w.includes(id);
     return `<div class="shoprow"><div class="t"><b style="color:${W_.col}">${W_.name}</b><span>${W_.desc}</span></div>
     <button data-buy="w:${id}" ${own||save.gold<WCOST[id]?'disabled':''}>${own?'Débloquée':'◆ '+fmt(WCOST[id])}</button></div>`;}).join('');
-  else if(shopTab==='p')h=PSKINS.map(k=>row(`<i class="sw" style="background:${k.rainbow?'conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)':k.c}"></i>`,k.name,'Apparence du personnage','p:'+k.id,save.own.pl.includes(k.id),k.cost,save.eq.pl===k.id)).join('');
-  else h='<p style="margin:.2em 0">Palette des contours (la couleur change à chaque vague)</p>'+PALS.map(k=>row('<span class="pal">'+k.cols.slice(0,6).map(c=>`<i style="background:${c}"></i>`).join('')+'</span>',k.name,k.rainbow?'Couleurs animées':'10 couleurs qui se répètent','e:'+k.id,save.own.en.includes(k.id),k.cost,save.eq.en===k.id)).join('')
-    +'<p style="margin:.6em 0 .2em">Style du contour</p>'+STYLES.map(k=>row('',k.name,k.d,'s:'+k.id,save.own.st.includes(k.id),k.cost,save.eq.st===k.id)).join('');
+  else if(shopTab==='p')h=PSKINS.slice().sort((a,b)=>a.cost-b.cost).map(k=>row(`<i class="sw" style="background:${k.rainbow?'conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)':k.c}"></i>`,k.name,'Apparence du personnage','p:'+k.id,save.own.pl.includes(k.id),k.cost,save.eq.pl===k.id)).join('');
+  else h='<p style="margin:.2em 0">Palette des contours (la couleur change à chaque vague)</p>'+PALS.slice().sort((a,b)=>a.cost-b.cost).map(k=>row('<span class="pal">'+k.cols.slice(0,6).map(c=>`<i style="background:${c}"></i>`).join('')+'</span>',k.name,k.rainbow?'Couleurs animées':'10 couleurs qui se répètent','e:'+k.id,save.own.en.includes(k.id),k.cost,save.eq.en===k.id)).join('')
+    +'<p style="margin:.6em 0 .2em">Style du contour</p>'+STYLES.slice().sort((a,b)=>a.cost-b.cost).map(k=>row('',k.name,k.d,'s:'+k.id,save.own.st.includes(k.id),k.cost,save.eq.st===k.id)).join('');
   $('shop').innerHTML=h+(save.refund?`<p style="color:var(--mut);margin-top:.8em">Vos anciennes améliorations permanentes ont été remboursées (+${fmt(save.refund)} éclats).</p>`:'');}
 function showScreen(id){for(const x of['menu','weapons','upgr','over','pause','lvl'])$(x).classList.toggle('hidden',x!==id);}
 function showMenu(){
