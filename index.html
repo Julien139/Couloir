@@ -59,6 +59,7 @@ button:disabled{opacity:.4;cursor:default}
 .wopt{touch-action:none;cursor:grab;background:#1b2340;border:1px solid var(--line);border-radius:.6em}
 .wopt.pick{outline:2px solid var(--gold)}
 .wghost{position:fixed;z-index:99;pointer-events:none;padding:.4em .9em;background:#1f3a6e;border:1px solid var(--acc);border-radius:.6em;transform:translate(-50%,-130%);opacity:.95}
+.sw{display:inline-block;width:1.5em;height:1.5em;border-radius:50%;vertical-align:middle;margin-right:.5em;border:2px solid #fff6}.pal{display:inline-flex;gap:2px;margin-right:.5em;vertical-align:middle}.pal i{width:.7em;height:1.2em;border-radius:2px}.wopt.lock{opacity:.55;cursor:default}
 .tabs{display:flex;gap:.4em}.tabs button.on{background:#2a6fe0;border-color:#6fa6ff}
 #pinfo{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;text-align:left;font-size:.85em}
 #pinfo h3{margin:.6em 0 .3em;font-size:1em;color:var(--acc)}
@@ -82,7 +83,7 @@ button:disabled{opacity:.4;cursor:default}
     <p>← → ou Q / D pour bouger · tir automatique<br>Sur mobile : glissez le doigt sur l'écran</p>
     <p>Armes de cette partie : <span id="wsum"></span></p>
     <div class="row"><button id="btnPlay" class="primary">Jouer</button></div>
-    <div class="row"><button id="btnWeapons">⚔ Choisir les armes</button><button id="btnUpgr">★ Améliorations</button><button id="btnFsMenu">⛶ Plein écran</button></div>
+    <div class="row"><button id="btnWeapons">⚔ Choisir les armes</button><button id="btnUpgr">🛒 Boutique</button><button id="btnFsMenu">⛶ Plein écran</button></div>
     <p>Éclats : <span class="gold" id="mGold">0</span> · Record : <span id="mBest">0</span> · Vague max : <span id="mWave">0</span></p>
   </div>
 
@@ -95,8 +96,9 @@ button:disabled{opacity:.4;cursor:default}
   </div>
 
   <div id="upgr" class="ov top hidden">
-    <h2>Améliorations permanentes</h2>
-    <p>Éclats : <span class="gold" id="uGold">0</span> · les éclats se gagnent en jouant</p>
+    <h2>Boutique</h2>
+    <p>Éclats : <span class="gold" id="uGold">0</span> · gagnés en jouant, ils débloquent des armes et des cosmétiques</p>
+    <div class="tabs"><button id="shW" class="on">Armes</button><button id="shP">Joueur</button><button id="shE">Ennemis</button></div>
     <div id="shop"></div>
     <div class="row"><button id="btnUBack" class="primary">Retour</button></div>
   </div>
@@ -135,27 +137,16 @@ let S=1;
 
 /* ---------- Sauvegarde (progression permanente) ---------- */
 const SAVE_KEY='couloir-save-v1';
-const save={gold:0,best:0,bestWave:0,up:{hp:0,dmg:0,rate:0,spd:0,crit:0,armor:0,regen:0,heal:0,magnet:0,ap:0,loot:0,start:0,gold:0},sel:null,fs:false};
+const FREE_W=['blaster','shotgun','gatling'];
+const save={gold:0,best:0,bestWave:0,sel:null,fs:false,own:{w:FREE_W.slice(),pl:['vert'],en:['classique'],st:['plein']},eq:{pl:'vert',en:'classique',st:'plein'},v:2};
+const OLD_META={hp:25,dmg:30,rate:30,spd:20,crit:35,armor:40,regen:40,heal:30,magnet:20,ap:45,loot:35,start:80,gold:50};
 try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(s){save.gold=s.gold|0;save.best=s.best|0;save.bestWave=s.bestWave|0;save.sel=Array.isArray(s.sel)?s.sel.slice(0,2):null;save.fs=!!s.fs;for(const k in save.up)save.up[k]=(s.up&&s.up[k])|0;if(s.up&&s.up.loot===undefined)save.up.loot=s.up.xp|0;}}catch(e){}
+  if(s){save.gold=s.gold|0;save.best=s.best|0;save.bestWave=s.bestWave|0;save.sel=Array.isArray(s.sel)?s.sel.slice(0,2):null;save.fs=!!s.fs;
+    if(s.v===2){save.own=s.own;save.eq=s.eq;}
+    else if(s.up){let ref=0;for(const k in OLD_META){const n=s.up[k]|0;for(let i=0;i<n;i++)ref+=Math.round(OLD_META[k]*Math.pow(1.45,i));}save.gold+=ref;save.refund=ref;
+      if(save.sel)for(const id of save.sel)if(!save.own.w.includes(id))save.own.w.push(id);}}}catch(e){}
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
-const META=[
-  {id:'hp',name:'Constitution',desc:'+12 PV max',base:25,max:15},
-  {id:'dmg',name:'Force',desc:'+6 % de dégâts',base:30,max:15},
-  {id:'rate',name:'Cadence',desc:'+5 % de cadence de tir',base:30,max:15},
-  {id:'spd',name:'Agilité',desc:'+4 % de vitesse de déplacement',base:20,max:10},
-  {id:'crit',name:'Œil de lynx',desc:'+1 % de coups critiques',base:35,max:15},
-  {id:'armor',name:'Plaques',desc:'-1,5 % de dégâts reçus',base:40,max:10},
-  {id:'regen',name:'Régénération',desc:'+0,1 PV par seconde',base:40,max:10},
-  {id:'heal',name:'Infirmerie',desc:'Les croix rouges soignent 0,5 PV de plus',base:30,max:10},
-  {id:'magnet',name:'Aimant',desc:'+5 % de portée de ramassage',base:20,max:10},
-  {id:'ap',name:'Munitions perforantes',desc:'Ignore 0,5 point d\'armure ennemie',base:45,max:10},
-  {id:'loot',name:'Flair',desc:'+6 % de chance d\'ennemis porteurs de bonus',base:35,max:10},
-  {id:'start',name:'Armes aguerries',desc:'+1 niveau de départ pour vos 2 armes',base:80,max:10},
-  {id:'gold',name:'Chasseur de primes',desc:'+8 % d\'éclats gagnés',base:50,max:10}
-];
-const metaCost=m=>Math.round(m.base*Math.pow(1.45,save.up[m.id]));
-
+if(save.refund)persist();
 /* ---------- Armes ---------- */
 const WEAPONS={
   blaster:{name:'Blaster',ic:'B',col:'#6cf',desc:'Tir droit et fiable'},
@@ -169,7 +160,30 @@ const WEAPONS={
   flame:{name:'Lance-flammes',ic:'F',col:'#f93',desc:'Courte portée : jet qui traverse tout'},
   nova:{name:'Onde de choc',ic:'N',col:'#7ff',desc:'Courte portée : explose autour de vous'}
 };
-if(!save.sel||save.sel.length!==2||save.sel.some(id=>!WEAPONS[id])||save.sel[0]===save.sel[1])save.sel=['blaster','rocket'];
+const WCOST={blaster:0,shotgun:0,gatling:0,rocket:120,laser:180,homing:220,arc:280,orbs:320,flame:380,nova:450};
+if(!save.sel||save.sel.length!==2||save.sel.some(id=>!WEAPONS[id]||!save.own.w.includes(id))||save.sel[0]===save.sel[1])save.sel=['blaster','shotgun'];
+/* cosmétiques */
+const PSKINS=[
+  {id:'vert',name:'Vert classique',cost:0,c:'#2fd05a',s:'#b6ffcc'},
+  {id:'bleu',name:'Bleu glacier',cost:60,c:'#3aa0ff',s:'#bfe2ff'},
+  {id:'rouge',name:'Rouge braise',cost:60,c:'#ff4d4d',s:'#ffc4c4'},
+  {id:'or',name:'Or royal',cost:150,c:'#ffc83a',s:'#fff2b8'},
+  {id:'violet',name:'Violet spectre',cost:150,c:'#a77bff',s:'#e2d4ff'},
+  {id:'blanc',name:'Blanc pur',cost:200,c:'#f2f5ff',s:'#8fa3d9'},
+  {id:'arc',name:'Arc-en-ciel',cost:400,c:null,s:'#fff',rainbow:true}];
+const PALS=[
+  {id:'classique',name:'Classique',cost:0,cols:['#9aa7c7','#4fd17a','#4fc3ff','#a77bff','#ff6bd6','#ff9a3c','#ff4d4d','#ffd24a','#35f0d0','#ffffff']},
+  {id:'neon',name:'Néon',cost:90,cols:['#39ff14','#00ffff','#ff00ff','#ffff00','#ff3131','#00ff9f','#ff9100','#7df9ff','#e100ff','#ffffff']},
+  {id:'pastel',name:'Pastel',cost:90,cols:['#ffb3c1','#b5ead7','#c7ceea','#ffdac1','#e2f0cb','#f1cbff','#fdfd96','#aec6cf','#ffb7b2','#ffffff']},
+  {id:'feu',name:'Feu',cost:140,cols:['#ffe08a','#ffc24a','#ff9a3c','#ff7a2c','#ff5a2c','#ff3d2c','#e02020','#ff8fa0','#ffd1a0','#ffffff']},
+  {id:'glace',name:'Glace',cost:140,cols:['#e8f6ff','#bfe6ff','#8fd0ff','#5ab8ff','#3a9bff','#2f7fe8','#6f9dff','#a9b8ff','#d0d8ff','#ffffff']},
+  {id:'arc',name:'Arc-en-ciel',cost:350,rainbow:true,cols:['#ff4d4d','#ff9a3c','#ffd24a','#4fd17a','#35f0d0','#4fc3ff','#a77bff','#ff6bd6','#ff4d4d','#ffffff']}];
+const STYLES=[
+  {id:'plein',name:'Trait plein',cost:0,d:'Contour continu'},
+  {id:'point',name:'Pointillé',cost:70,d:'Contour en pointillés'},
+  {id:'lueur',name:'Lueur',cost:160,d:'Le contour brille'},
+  {id:'epais',name:'Épais',cost:110,d:'Contour renforcé'}];
+const byId=(a,id)=>a.find(x=>x.id===id)||a[0];
 
 /* ---------- Statistiques (choix à chaque niveau) ---------- */
 const STATS=[
@@ -215,11 +229,11 @@ function sfx(k){if(!AC||muted)return;const c=SFX[k];if(!c)return;const now=AC.cu
 /* ---------- État du jeu ---------- */
 let G=null;
 function newGame(){
-  const U=save.up,hp=100+12*U.hp;
+  const hp=100;
   G={state:'play',t:0,scroll:0,wave:1,waveT:0,phase:'stream',bossAlive:false,spawnT:1,formT:9,score:0,kills:0,gold:0,sinceCrate:0,sinceStat:0,sinceWeapon:0,rewardAlt:0,pendingBoost:false,
     enemies:[],bullets:[],eb:[],beams:[],orbs:[],crates:[],parts:[],texts:[],bolts:[],rings:[],toasts:[],shake:0,banner:null,opts:[],
-    p:{x:W/2,y:H-64-SAFE_B,hp,max:hp,inv:0,dmg:1+0.06*U.dmg,rate:1+0.05*U.rate,spd:1+0.04*U.spd,
-       ap:0.5*U.ap,healBonus:0.5*U.heal,luck:1+0.06*U.loot,crit:0.05+0.01*U.crit,regen:0.1*U.regen,magnet:1+0.05*U.magnet,pierce:0,armor:0.015*U.armor,st:{},weapons:save.sel.map(id=>({id,lvl:1+U.start,l0:1+U.start,cd:0.2,boost:{dmg:1,rate:0,extra:0,crit:0}}))}};
+    p:{x:W/2,y:H-64-SAFE_B,hp,max:hp,inv:0,dmg:1,rate:1,spd:1,
+       ap:0,healBonus:0,luck:1,crit:0.05,regen:0,magnet:1,pierce:0,armor:0,st:{},weapons:save.sel.map(id=>({id,lvl:1,l0:1,cd:0.2,boost:{dmg:1,rate:0,extra:0,crit:0}}))}};
   banner('VAGUE 1','#5ec8ff');
 }
 const phaseMul=()=>Math.pow(1.11,G.wave-1);
@@ -227,7 +241,7 @@ const dmgMul=()=>Math.pow(1.07,G.wave-1);
 const hpMul=()=>(1+0.25*(G.wave-1))*phaseMul();
 const speedMul=()=>Math.min(1.7,1+0.02*(G.wave-1));
 const TIER_COL=['#9aa7c7','#4fd17a','#4fc3ff','#a77bff','#ff6bd6','#ff9a3c','#ff4d4d','#ffd24a','#35f0d0','#ffffff'];
-const tierColor=w=>TIER_COL[(w-1)%TIER_COL.length];
+const tierColor=w=>{const P=byId(PALS,save.eq.en);return P.rainbow?`hsl(${(w*36+(G?G.t:0)*70)%360},95%,62%)`:P.cols[(w-1)%10];};
 function banner(t,c){G.banner={t,c:c||'#fff',life:2.2};}
 function toast(t,c,life){G.toasts.push({t,c:c||'#fff',life:life||2.6});if(G.toasts.length>3)G.toasts.shift();}
 function text(x,y,t,col,big){if(G.texts.length>40)G.texts.shift();G.texts.push({x,y,t,col,big,life:0.7});}
@@ -283,57 +297,70 @@ function bullet(x,y,vx,vy,dmg,o){G.bullets.push(Object.assign({x,y,vx,vy,dmg,r:4
 function enemyBullet(x,y,vx,vy,dmg){const b={x,y,vx,vy,dmg,r:5,dead:false};G.eb.push(b);return b;}
 function aimedShot(e,speed,dmg){const a=Math.atan2(G.p.y-e.y,G.p.x-e.x);enemyBullet(e.x,e.y,Math.cos(a)*speed,Math.sin(a)*speed,dmg);}
 let curCb=0;
-const LV=(l,k)=>1+k*1.4*(l-1),CDR=(l,r,f)=>Math.max(f,Math.pow(r,l-1));
+const RS=()=>H/720;
+const WB={
+  blaster:{n:1,nm:5,d:12,cd:0.43,cs:['dmg','rate','n','dmg','rate','dmg']},
+  shotgun:{n:3,nm:10,d:6,cd:0.8,R:270,Rm:1.7,cs:['dmg','n','rate','R','dmg','n']},
+  gatling:{n:1,nm:5,d:4,cd:0.1,cs:['rate','dmg','n','dmg','rate','dmg']},
+  laser:{n:3,nm:20,d:30,cd:0.95,cs:['dmg','n','rate','dmg']},
+  rocket:{n:1,nm:5,d:28,cd:1.5,R:55,Rm:2.7,cs:['dmg','R','rate','n','dmg']},
+  orbs:{n:1,nm:10,d:9,cd:0.35,R:58,Rm:1.6,cs:['dmg','n','R','dmg','n']},
+  arc:{n:2,nm:14,d:11,cd:0.9,R:300,Rm:1.6,cs:['dmg','n','rate','R','dmg','n']},
+  homing:{n:1,nm:6,d:16,cd:1.1,cs:['dmg','n','rate','dmg']},
+  flame:{n:1,nm:5,d:2.4,cd:0.07,R:130,Rm:1.8,cs:['dmg','rate','R','dmg','n']},
+  nova:{n:0,nm:0,d:18,cd:3.2,R:110,Rm:2.5,cs:['dmg','R','rate','dmg']}
+};
+const gain=l=>0.06+0.006*l; /* le gain par niveau augmente avec le niveau ; cumul additif */
+const _wc={};
 function wstats(id,l){
-  switch(id){
-    case 'blaster':return{n:Math.min(5,1+Math.floor(l/8)),d:12*LV(l,0.22),cd:0.43*CDR(l,0.985,0.35)};
-    case 'shotgun':return{n:Math.min(10,3+Math.floor(l/8)),d:6*LV(l,0.17),cd:0.8*CDR(l,0.985,0.45)};
-    case 'gatling':return{n:Math.min(5,1+Math.floor(l/12)),d:4*LV(l,0.2),cd:0.1*CDR(l,0.985,0.4)};
-    case 'laser':return{n:3+Math.min(17,Math.floor(l/5)),d:30*LV(l,0.22),cd:0.95*CDR(l,0.98,0.4)};
-    case 'rocket':return{n:Math.min(5,1+Math.floor(l/15)),d:28*LV(l,0.2),cd:1.5*CDR(l,0.985,0.45),R:Math.min(140,50+2*l)};
-    case 'orbs':return{n:Math.min(10,1+Math.floor(l/10)),d:9*LV(l,0.2),cd:0.35,R:54+Math.min(30,l*0.4)};
-    case 'arc':return{n:2+Math.min(12,Math.ceil(l/8)),d:11*LV(l,0.2),cd:0.9*CDR(l,0.985,0.45)};
-    case 'homing':return{n:Math.min(6,1+Math.floor(l/12)),d:16*LV(l,0.2),cd:1.1*CDR(l,0.985,0.45)};
-    case 'flame':return{n:Math.min(5,1+Math.floor(l/15)),d:2.4*LV(l,0.2),cd:0.07*CDR(l,0.99,0.5)};
-    default:return{n:0,d:18*LV(l,0.22),cd:3.2*CDR(l,0.985,0.4),R:Math.min(240,95+2*l)};
-  }}
+  const k=id+l;if(_wc[k])return _wc[k];
+  const B=WB[id];let n=B.n,sd=0,sr=0,sR=0,el=null;
+  const cur=()=>({n,d:B.d*(1+sd),cd:B.cd/(1+sr),R:B.R?B.R*(1+sR):undefined});
+  for(let i=2;i<=l;i++){
+    let e=B.cs[(i-2)%B.cs.length];const g=gain(i);
+    if(e==='n'&&!(B.nm&&n<B.nm))e='dmg';
+    if(e==='rate'&&1+sr>=1/0.3)e='dmg';
+    if(e==='R'&&!(B.R&&1+sR<B.Rm))e='dmg';
+    if(e==='n')n++;else if(e==='rate')sr+=g*0.5;else if(e==='R')sR=Math.min(B.Rm-1,sR+g*0.5);else sd+=g;
+    el=e;}
+  const r=cur();r.el=el;return _wc[k]=r;}
 const UNIT={blaster:'tir parallèle',shotgun:'plomb',gatling:'canon',laser:'ennemi traversé',rocket:'roquette',arc:'rebond',orbs:'orbe',homing:'missile',flame:'jet',nova:''};
+const RLAB={rocket:'rayon d\'explosion',orbs:'rayon d\'orbite',nova:'rayon',shotgun:'portée',flame:'portée',arc:'portée'};
 const fm=(x,d)=>(Math.round(x*Math.pow(10,d===undefined?1:d))/Math.pow(10,d===undefined?1:d)).toString().replace('.',',');
 function weaponEffectText(id,l){
-  const a=wstats(id,l-1),b=wstats(id,l),out=[];
-  const dp=(b.d/a.d-1)*100;if(dp>0.04)out.push('+'+fm(dp)+' % de dégâts');
-  const cp=(a.cd/b.cd-1)*100;if(cp>0.04)out.push('+'+fm(cp)+' % de cadence');
-  if(b.n>a.n&&UNIT[id])out.push('+'+(b.n-a.n)+' '+UNIT[id]);
-  if(b.R&&b.R>a.R+0.4)out.push('rayon +'+fm(b.R-a.R,0));
-  return out.join(', ')||'gain minime';}
+  const a=wstats(id,l-1),b=wstats(id,l);
+  if(b.n>a.n)return '+1 '+(UNIT[id]||'projectile')+' ('+b.n+' au total)';
+  if(b.cd<a.cd-1e-9)return 'Cadence +'+fm((a.cd/b.cd-1)*100)+' %';
+  if(b.R&&b.R>a.R+1e-9)return (RLAB[id]||'portée').replace(/^./,c=>c.toUpperCase())+' +'+fm((b.R/a.R-1)*100)+' %';
+  return 'Dégâts +'+fm((b.d/a.d-1)*100)+' %';}
 function fireWeapon(w){
   const p=G.p,l=w.lvl,B=w.boost,ex=B.extra,ws=wstats(w.id,l),dm=p.dmg*B.dmg,rt=p.rate*(1+B.rate),x=p.x,y=p.y-16,pi=p.pierce,d=ws.d*dm;curCb=B.crit;
   switch(w.id){
     case 'blaster':{const n=ws.n+ex;
-      for(let i=0;i<n;i++)bullet(x+(i-(n-1)/2)*14,y,0,-560,d,{col:'#6cf',pierce:pi});
+      for(let i=0;i<n;i++)bullet(x+(i-(n-1)/2)*14,y,0,-560,d,{col:'#6cf',life:1.25*RS(),pierce:pi});
       w.cd=ws.cd/rt;sfx('shoot');break;}
     case 'shotgun':{const n=ws.n+ex;
       for(let i=0;i<n;i++){const a=(i/(n-1)-0.5)*0.55+rand(-0.03,0.03);
-        bullet(x,y,Math.sin(a)*520,-Math.cos(a)*520,d,{col:'#fa5',r:3,life:0.42,pierce:pi});}
+        bullet(x,y,Math.sin(a)*520,-Math.cos(a)*520,d,{col:'#fa5',r:3,life:ws.R*RS()/520,pierce:pi});}
       w.cd=ws.cd/rt;sfx('shoot');break;}
     case 'gatling':{const n=ws.n+ex;
-      for(let i=0;i<n;i++)bullet(x+(i-(n-1)/2)*12,y,rand(-40,40),-620,d,{col:'#9f6',r:3,life:0.9,pierce:pi});
+      for(let i=0;i<n;i++)bullet(x+(i-(n-1)/2)*12,y,rand(-40,40),-620,d,{col:'#9f6',r:3,life:0.95*RS(),pierce:pi});
       w.cd=ws.cd/rt;sfx('shoot');break;}
-    case 'laser':{bullet(x,y,0,-900,d,{col:'#f6f',r:5,life:1.1,pierce:ws.n+ex*2+pi,len:true});
+    case 'laser':{bullet(x,y,0,-900,d,{col:'#f6f',r:5,life:1.1*RS(),pierce:ws.n+ex*2+pi,len:true});
       w.cd=ws.cd/rt;sfx('zap');break;}
     case 'rocket':{const n=ws.n+ex;
-      for(let i=0;i<n;i++)bullet(x+(i-(n-1)/2)*20,y,0,-260,d,{col:'#f66',r:6,life:1.6,splash:ws.R,rocket:true});
+      for(let i=0;i<n;i++)bullet(x+(i-(n-1)/2)*20,y,0,-260,d,{col:'#f66',r:6,life:1.6,splash:ws.R*RS(),rocket:true});
       w.cd=ws.cd/rt;sfx('shoot');break;}
     case 'arc':{arcFire(w);break;}
     case 'orbs':{w.cd=1e9;break;}
     case 'homing':{const n=ws.n+ex;
       for(let i=0;i<n;i++){const a=-Math.PI/2+(i-(n-1)/2)*0.6+rand(-0.3,0.3);
-        bullet(x,y,Math.cos(a)*320,Math.sin(a)*320,d,{col:'#c9f',r:5,life:2.2,homing:true,sp:320,pierce:pi});}
+        bullet(x,y,Math.cos(a)*320,Math.sin(a)*320,d,{col:'#c9f',r:5,life:2.2*RS(),homing:true,sp:320,pierce:pi});}
       w.cd=ws.cd/rt;sfx('shoot');break;}
     case 'flame':{const n=ws.n+ex;
-      for(let i=0;i<n;i++)bullet(x+rand(-4,4),y-4,rand(-70,70),-330,d,{col:'#f93',r:8,life:0.3,pierce:99});
+      for(let i=0;i<n;i++)bullet(x+rand(-4,4),y-4,rand(-70,70),-330,d,{col:'#f93',r:8,life:ws.R*RS()/330,pierce:99});
       w.cd=ws.cd/rt;break;}
-    case 'nova':{const R=ws.R*(1+0.2*ex);
+    case 'nova':{const R=ws.R*RS()*(1+0.2*ex);
       for(const e of G.enemies){if(e.dead||e.y<-e.r)continue;if(Math.hypot(e.x-x,e.y-p.y)<R+e.r){const[v,c]=roll(d,B.crit);damageEnemy(e,v,c);}}
       for(const b of G.eb)if(Math.hypot(b.x-x,b.y-p.y)<R)b.dead=true;
       G.rings.push({x,y:p.y,r:10,max:R,life:0.3,col:'#7ff'});
@@ -342,10 +369,10 @@ function fireWeapon(w){
 function roll(d,cb){const c=Math.random()<G.p.crit+(cb||0);return[c?d*2:d,c];}
 function arcFire(w){
   const p=G.p,l=w.lvl,B=w.boost,ws=wstats('arc',l),n=ws.n+B.extra*2,dmg=ws.d*p.dmg*B.dmg,used=new Set(),pts=[{x:p.x,y:p.y-16}];
-  let cur=pts[0],range=270;
+  let cur=pts[0],range=ws.R*RS();
   for(let i=0;i<n;i++){let best=null,bd=1e9;
     for(const e of G.enemies){if(e.dead||used.has(e)||e.y<0)continue;const d=Math.hypot(e.x-cur.x,e.y-cur.y);if(d<range&&d<bd){bd=d;best=e;}}
-    if(!best)break;used.add(best);pts.push({x:best.x,y:best.y});const[d,c]=roll(dmg,B.crit);damageEnemy(best,d,c);cur=best;range=170;}
+    if(!best)break;used.add(best);pts.push({x:best.x,y:best.y});const[d,c]=roll(dmg,B.crit);damageEnemy(best,d,c);cur=best;range=ws.R*0.63*RS();}
   if(pts.length>1){G.bolts.push({pts,life:0.14});w.cd=ws.cd/(p.rate*(1+B.rate));sfx('zap');}else w.cd=0.1;}
 function explode(x,y,rad,dmg,cb){
   for(const e of G.enemies){if(e.dead)continue;const d=Math.hypot(e.x-x,e.y-y);
@@ -422,7 +449,7 @@ function chooseBoost(i){
 /* ---------- Fin de partie ---------- */
 function gameOver(){
   if(G.state==='over')return;G.state='over';sfx('boom');
-  const bonus=G.wave*4,earned=Math.round((G.gold+bonus)*(1+0.08*save.up.gold));
+  const bonus=G.wave*4,earned=Math.round(G.gold+bonus);
   save.gold+=earned;save.best=Math.max(save.best,G.score);save.bestWave=Math.max(save.bestWave,G.wave);persist();
   $('stats').innerHTML=`<span>Score</span><b>${G.score}</b><span>Vague atteinte</span><b>${G.wave}</b><span>Ennemis tués</span><b>${G.kills}</b>
     <span>Améliorations</span><b>${Object.values(G.p.st).reduce((a,b)=>a+b,0)}</b><span>Éclats gagnés</span><b class="gold">+${earned}</b>`;
@@ -519,7 +546,7 @@ function update(dt){
   if(G.state==='play'&&G.pendingBoost)openBoost();
 }
 function orbPositions(w){
-  const p=G.p,ws=wstats('orbs',w.lvl),n=ws.n+w.boost.extra,R=ws.R,out=[];
+  const p=G.p,ws=wstats('orbs',w.lvl),n=ws.n+w.boost.extra,R=ws.R*RS(),out=[];
   for(let i=0;i<n;i++){const a=G.t*3.2+i*6.283/n;out.push({x:p.x+Math.cos(a)*R,y:p.y+Math.sin(a)*R});}
   return out;}
 function updateOrbs(w,dt){
@@ -578,7 +605,9 @@ function drawEnemy(e){
   const T=ET[e.k],f=e.flash>0,r=e.r;
   ctx.save();ctx.translate(e.x,e.y);
   if(e.carrier){const pc=0.5+0.5*Math.sin(G.t*6);ctx.fillStyle=(e.carrier==='weapon'?'rgba(255,170,60,':'rgba(94,200,255,')+(0.18+0.2*pc)+')';ctx.beginPath();ctx.arc(0,0,r+9+pc*3,0,6.283);ctx.fill();}
-  ctx.fillStyle=f?'#fff':T.col;ctx.strokeStyle=f?'#fff':tierColor(e.tier);ctx.lineWidth=(e.k==='boss'?4.5:3.2)+Math.floor((e.tier-1)/10)*0.8;
+  const tc=tierColor(e.tier),sty=save.eq.st;
+  ctx.fillStyle=f?'#fff':T.col;ctx.strokeStyle=f?'#fff':tc;ctx.lineWidth=((e.k==='boss'?4.5:3.2)+Math.floor((e.tier-1)/10)*0.8)*(sty==='epais'?1.6:1);
+  if(sty==='point')ctx.setLineDash([7,4]);else if(sty==='lueur'&&!f){ctx.shadowColor=tc;ctx.shadowBlur=12;}
   ctx.beginPath();
   switch(e.k){
     case 'runner':ctx.moveTo(0,r*1.2);ctx.lineTo(r,-r);ctx.lineTo(-r,-r);ctx.closePath();break;
@@ -603,9 +632,10 @@ function drawEnemy(e){
     ctx.fillStyle='#e55';ctx.fillRect(e.x-w/2,e.y-r-9,w*Math.max(0,e.hp/e.max),4);}}
 function drawPlayer(){
   const p=G.p;if(p.inv>0&&Math.floor(G.t*20)%2===0)ctx.globalAlpha=0.4;
-  ctx.fillStyle='#2fd05a33';ctx.beginPath();ctx.arc(p.x,p.y,19,0,6.283);ctx.fill();
-  ctx.fillStyle='#2fd05a';ctx.beginPath();ctx.arc(p.x,p.y,12,0,6.283);ctx.fill();
-  ctx.strokeStyle='#b6ffcc';ctx.lineWidth=2.5;ctx.stroke();
+  const K=byId(PSKINS,save.eq.pl),col=K.rainbow?`hsl(${(G.t*120)%360},90%,58%)`:K.c;
+  ctx.globalAlpha*=0.22;ctx.fillStyle=col;ctx.beginPath();ctx.arc(p.x,p.y,19,0,6.283);ctx.fill();ctx.globalAlpha=(p.inv>0&&Math.floor(G.t*20)%2===0)?0.4:1;
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(p.x,p.y,12,0,6.283);ctx.fill();
+  ctx.strokeStyle=K.s;ctx.lineWidth=2.5;ctx.stroke();
   ctx.globalAlpha=1;}
 function drawHUD(){
   const p=G.p;ctx.save();ctx.translate(0,SAFE_T);
@@ -698,17 +728,26 @@ let wSel=null,drag=null;
 function renderWeapons(){
   $('slots').innerHTML=[0,1].map(i=>{const W_=WEAPONS[save.sel[i]];
     return `<div class="slot" data-slot="${i}"><small>Arme ${i+1}</small><b style="color:${W_.col}">${W_.name}</b><span>${W_.desc}</span></div>`;}).join('');
-  $('wsel').innerHTML=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id],pos=save.sel.indexOf(id);
-    return `<div class="wopt${pos>=0?' on':''}${wSel===id?' pick':''}" data-w="${id}"><b style="color:${W_.col}">${W_.name}</b><span>${pos>=0?'Case '+(pos+1)+' · ':''}${W_.desc}</span></div>`;}).join('');}
+  $('wsel').innerHTML=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id],pos=save.sel.indexOf(id),ok=save.own.w.includes(id);
+    return `<div class="wopt${pos>=0?' on':''}${wSel===id?' pick':''}${ok?'':' lock'}" data-w="${id}"><b style="color:${W_.col}">${ok?'':'🔒 '}${W_.name}</b><span>${ok?(pos>=0?'Case '+(pos+1)+' · ':'')+W_.desc:'Verrouillée · boutique : ◆ '+WCOST[id]}</span></div>`;}).join('');}
 function assignWeapon(slot,id){
-  if(!WEAPONS[id])return;const other=1-slot;
+  if(!WEAPONS[id]||!save.own.w.includes(id))return;const other=1-slot;
   if(save.sel[other]===id)save.sel[other]=save.sel[slot];
   save.sel[slot]=id;wSel=null;persist();renderWeapons();}
+let shopTab='w';
 function renderShop(){
   $('uGold').textContent=save.gold;
-  $('shop').innerHTML=META.map(m=>{const lv=save.up[m.id],max=lv>=m.max,c=metaCost(m);
-    return `<div class="shoprow"><div class="t"><b>${m.name} · niv ${lv}/${m.max}</b><span>${m.desc}${lv?' (actuel : x'+lv+')':''}</span></div>
-      <button data-meta="${m.id}" ${max||save.gold<c?'disabled':''}>${max?'Max':'◆ '+c}</button></div>`;}).join('');}
+  for(const [k,b] of [['w','shW'],['p','shP'],['e','shE']])$(b).classList.toggle('on',shopTab===k);
+  const row=(sw,name,desc,key,own,cost,eq)=>`<div class="shoprow"><div class="t"><b>${sw}${name}</b><span>${desc}</span></div>
+    <button data-buy="${key}" ${own?(eq?'disabled':''):(save.gold<cost?'disabled':'')}>${own?(eq?'Équipé':'Équiper'):'◆ '+cost}</button></div>`;
+  let h='';
+  if(shopTab==='w')h=Object.keys(WEAPONS).map(id=>{const W_=WEAPONS[id],own=save.own.w.includes(id);
+    return `<div class="shoprow"><div class="t"><b style="color:${W_.col}">${W_.name}</b><span>${W_.desc}</span></div>
+    <button data-buy="w:${id}" ${own||save.gold<WCOST[id]?'disabled':''}>${own?'Débloquée':'◆ '+WCOST[id]}</button></div>`;}).join('');
+  else if(shopTab==='p')h=PSKINS.map(k=>row(`<i class="sw" style="background:${k.rainbow?'conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)':k.c}"></i>`,k.name,'Apparence du personnage','p:'+k.id,save.own.pl.includes(k.id),k.cost,save.eq.pl===k.id)).join('');
+  else h='<p style="margin:.2em 0">Palette des contours (la couleur change à chaque vague)</p>'+PALS.map(k=>row('<span class="pal">'+k.cols.slice(0,6).map(c=>`<i style="background:${c}"></i>`).join('')+'</span>',k.name,k.rainbow?'Couleurs animées':'10 couleurs qui se répètent','e:'+k.id,save.own.en.includes(k.id),k.cost,save.eq.en===k.id)).join('')
+    +'<p style="margin:.6em 0 .2em">Style du contour</p>'+STYLES.map(k=>row('',k.name,k.d,'s:'+k.id,save.own.st.includes(k.id),k.cost,save.eq.st===k.id)).join('');
+  $('shop').innerHTML=h+(save.refund?`<p style="color:var(--mut);margin-top:.8em">Vos anciennes améliorations permanentes ont été remboursées (+${save.refund} éclats).</p>`:'');}
 function showScreen(id){for(const x of['menu','weapons','upgr','over','pause','lvl'])$(x).classList.toggle('hidden',x!==id);}
 function showMenu(){
   newGame();G.state='menu';showScreen('menu');
@@ -735,13 +774,13 @@ function renderPause(){
       row('Armure ignorée',fm(p.ap)),row('Croix rouge',(15+p.healBonus)+' PV'),row('Porteurs de bonus','×'+fm(p.luck,2)),row('Traversée','+'+p.pierce)].join('')+'</div>';
   }else{
     h+=p.weapons.map(w=>{const W_=WEAPONS[w.id],B=w.boost,ws=wstats(w.id,w.lvl),ex=B.extra;
-      let n=ws.n+ex,R=ws.R;if(w.id==='laser'||w.id==='arc')n=ws.n+ex*2;if(w.id==='nova'){n=0;R=ws.R*(1+0.2*ex);}
+      let n=ws.n+ex,R=ws.R?ws.R*RS():0;if(w.id==='laser'||w.id==='arc')n=ws.n+ex*2;if(w.id==='nova'){n=0;R=R*(1+0.2*ex);}
       const d=ws.d*p.dmg*B.dmg,rate=(p.rate*(1+B.rate))/ws.cd*(w.id==='orbs'?1:1),bo=[];
       if(B.dmg>1)bo.push('Puissance brute ×'+fm(B.dmg,2));if(B.rate>0)bo.push('Rafale +'+Math.round(B.rate*100)+' % de cadence');
       if(ex>0)bo.push('Salve +'+ex);if(B.crit>0)bo.push('Précision +'+Math.round(B.crit*100)+' % de critiques');
       let nx='';for(let l=w.lvl+1;l<=Math.min(MAXLVL,w.lvl+3);l++)nx+=`<div><small>Niv ${l} :</small> ${weaponEffectText(w.id,l)}</div>`;
-      return `<div class="pw"><b style="color:${W_.col}">${W_.name}</b> · niveau ${w.lvl}/${MAXLVL} <small>(${w.lvl-w.l0>=0?'+'+(w.lvl-w.l0):'0'} cette partie)</small>
-        <div>${fm(d)} dégâts · ${fm(rate)} tirs/s${n?' · '+n+' '+SPEC[w.id]:''}${R?' · rayon '+Math.round(R):''}</div>
+      return `<div class="pw"><b style="color:${W_.col}">${W_.name}</b> · niveau ${w.lvl}/${MAXLVL} 
+        <div>${fm(d)} dégâts · ${fm(rate)} tirs/s${n?' · '+n+' '+SPEC[w.id]:''}${R?' · '+(RLAB[w.id]||'rayon')+' '+Math.round(R):''}</div>
         <div><small>Boosts de boss :</small> ${bo.length?bo.join(', '):'aucun'}</div>
         <div><small>Prochains niveaux :</small></div>${nx||'<div>Niveau maximum</div>'}</div>`;}).join('');
   }
@@ -772,7 +811,7 @@ $('btnQuit').onclick=()=>{if(G.state==='pause'){G.state='play';$('pause').classL
 $('btnPause').onclick=e=>{e.currentTarget.blur();setPause(G.state==='play');};
 $('btnSnd').onclick=e=>{e.currentTarget.blur();audioInit();setMute(!muted);};
 $('cards').onclick=e=>{const b=e.target.closest('.card');if(b)chooseBoost(+b.dataset.i);};
-$('wsel').addEventListener('pointerdown',e=>{const it=e.target.closest('.wopt');if(!it)return;e.preventDefault();drag={id:it.dataset.w,x:e.clientX,y:e.clientY,moved:false,g:null};});
+$('wsel').addEventListener('pointerdown',e=>{const it=e.target.closest('.wopt');if(!it||it.classList.contains('lock'))return;e.preventDefault();drag={id:it.dataset.w,x:e.clientX,y:e.clientY,moved:false,g:null};});
 addEventListener('pointermove',e=>{
   if(!drag)return;
   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){
@@ -788,9 +827,14 @@ function endDrag(e){
   else if(e.type==='pointerup'){wSel=wSel===d.id?null:d.id;renderWeapons();}}
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 $('slots').onclick=e=>{const sl=e.target.closest('.slot');if(sl&&wSel)assignWeapon(+sl.dataset.slot,wSel);};
-$('shop').onclick=e=>{const b=e.target.closest('button[data-meta]');if(!b)return;
-  const m=META.find(x=>x.id===b.dataset.meta),c=metaCost(m);
-  if(save.up[m.id]<m.max&&save.gold>=c){save.gold-=c;save.up[m.id]++;persist();renderShop();}};
+$('shop').onclick=e=>{const b=e.target.closest('button[data-buy]');if(!b)return;
+  const [t,id]=b.dataset.buy.split(':');
+  const T={w:[Object.keys(WEAPONS).map(x=>({id:x,cost:WCOST[x]})),save.own.w,null],p:[PSKINS,save.own.pl,'pl'],e:[PALS,save.own.en,'en'],s:[STYLES,save.own.st,'st']}[t];
+  const it=T[0].find(x=>x.id===id);if(!it)return;
+  if(!T[1].includes(id)){if(save.gold<it.cost)return;save.gold-=it.cost;T[1].push(id);}
+  if(T[2])save.eq[T[2]]=id;
+  persist();renderShop();};
+$('shW').onclick=()=>{shopTab='w';renderShop();};$('shP').onclick=()=>{shopTab='p';renderShop();};$('shE').onclick=()=>{shopTab='e';renderShop();};
 
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
