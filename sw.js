@@ -1,6 +1,6 @@
 // Cache hors-ligne : le jeu fonctionne sans réseau après la première ouverture.
 // Incrémentez VERSION à chaque mise à jour des fichiers pour forcer le rafraîchissement.
-const VERSION = 'couloir-v4';
+const VERSION = 'couloir-v5';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
