@@ -274,9 +274,9 @@ function newGame(){
 const _sp=[1];
 function scaleAt(w){while(_sp.length<w){const i=_sp.length-1;_sp.push(_sp[i]*(1.05+0.008*Math.floor((i+1)/5)));}return _sp[w-1];}
 const _hp=[1];
-function hpAt(w){while(_hp.length<w){const i=_hp.length-1;_hp.push(_hp[i]*(1.08+0.012*Math.floor((i+1)/5)));}return _hp[w-1];}
+function hpAt(w){while(_hp.length<w){const i=_hp.length-1;_hp.push(_hp[i]*(1.08+0.012*Math.floor((i+1)/5)+(i>=9?0.05+0.004*(i-9):0)));}return _hp[w-1];}
 const phaseMul=()=>hpAt(G.wave);
-const armorMul=()=>Math.pow(hpAt(G.wave),0.6);
+const armorMul=()=>Math.pow(hpAt(G.wave),0.68);
 const dmgMul=()=>scaleAt(G.wave);
 const hpMul=()=>phaseMul();
 const speedMul=()=>Math.min(1.5,1+0.012*(G.wave-1));
