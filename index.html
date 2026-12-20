@@ -520,6 +520,7 @@ function arcFire(w){
   if(count){if(F.ar_end&&last)miniBoom(last.x,last.y,dmg*0.8,null);w.cd=ws.cd/(p.rate*(1+B.rate));sfx('zap');}else w.cd=0.1;}
 function stunE(e,d){if(e.k==='boss'||e.stun>0||e.stunCd>0)return;e.stun=Math.min(1,d);e.stunCd=e.stun+3;}
 function canPull(e,dt){if(e.pcd>0)return false;e.pt=(e.pt||0)+dt;if(e.pt>1){e.pcd=3;e.pt=0;return false;}return true;}
+function nearFoe(x,y){let t=null,bd=1e9;for(const e of G.enemies){if(e.dead||e.y<0)continue;const d=Math.hypot(e.x-x,e.y-y);if(d<bd){bd=d;t=e;}}return t?{e:t,d:bd}:null;}
 function trueDmg(e,d){if(e.dead)return;e.hp-=d;e.flash=Math.max(e.flash,0.03);if(e.hp<=0)killEnemy(e);}
 function addPuddle(b){G.fx.push({k:'pud',x:b.x,y:b.y,r:b.puddle,t:0,life:(b.pf&&b.pf.po_cloud)?8:4.5,tick:0,d:b.dmg,pf:b.pf||{}});}
 function frostHit(e,b){
@@ -564,11 +565,11 @@ function updateFx(dt){
   for(const f of G.fx){f.t+=dt;if(f.dead)continue;
     if(f.k==='mine'){const F=f.F||{};
       if(f.trig){explodeMine(f);continue;}
-      f.y+=35*dt;
+      {const n=nearFoe(f.x,f.y),v=n&&n.d>1?(F.mi_seek?60:35):0;f.y-=30*dt;if(n&&v){f.x=clamp(f.x+(n.e.x-f.x)/n.d*v*dt,LX+10,RX-10);f.y+=(n.e.y-f.y)/n.d*v*dt;}f.y=Math.max(14,f.y);}
       if(F.mi_seek&&f.t>0.5){let t=null,bd=1e9;for(const e of G.enemies){if(e.dead||e.y<0)continue;const dd=Math.hypot(e.x-f.x,e.y-f.y);if(dd<bd){bd=dd;t=e;}}
         if(t&&bd>1){f.x=clamp(f.x+(t.x-f.x)/bd*60*dt,LX+10,RX-10);f.y+=(t.y-f.y)/bd*60*dt;}}
       if(f.t>0.5)for(const e of G.enemies){if(!e.dead&&e.y>0&&Math.hypot(e.x-f.x,e.y-f.y)<e.r+16){explodeMine(f);break;}}
-      if(f.t>10||f.y>H)f.dead=true;}
+      if(f.t>10)f.dead=true;}
     else if(f.k==='hole'){const F=f.F||{};f.y+=(f.vy||0)*dt;
       const pull=F.ho_grav?200:100;
       for(const e of G.enemies){if(e.dead||e.k==='boss'||e.y<0)continue;const dx=f.x-e.x,dy=f.y-e.y,d=Math.hypot(dx,dy);if(d<f.r*1.5&&d>4&&canPull(e,dt)){e.x=clamp(e.x+dx/d*pull*dt,LX+e.r,RX-e.r);e.y+=dy/d*pull*dt;}}
@@ -576,11 +577,11 @@ function updateFx(dt){
       if(f.t>=f.life){for(const e of G.enemies){if(!e.dead&&e.y>0&&Math.hypot(e.x-f.x,e.y-f.y)<f.r*1.2+e.r){const[v,c]=roll(f.d*4,f.cb);damageEnemy(e,v,c);}}
         if(F.ho_eject){curB=null;curCb=f.cb;for(let k=0;k<12;k++){const a=k/12*6.283;bullet(f.x,f.y,Math.cos(a)*420,Math.sin(a)*420,f.d*0.4,{col:'#a57cff',r:4,life:0.7*RS()});}}
         G.rings.push({x:f.x,y:f.y,r:f.r*0.3,max:f.r*1.3,life:0.3,col:'#a57cff'});burst(f.x,f.y,16,'#a57cff',200);sfx('boom');f.dead=true;}}
-    else if(f.k==='pud'){const pf=f.pf||{};f.y+=110*dt;f.tick+=dt;
+    else if(f.k==='pud'){const pf=f.pf||{};{const n=nearFoe(f.x,f.y);f.y-=45*dt;if(n&&n.d>1){f.x=clamp(f.x+(n.e.x-f.x)/n.d*40*dt,LX,RX);f.y+=(n.e.y-f.y)/n.d*40*dt;}f.y=Math.max(10,f.y);}f.tick+=dt;
       if(f.tick>=0.4){f.tick=0;for(const e of G.enemies){if(!e.dead&&e.y>0&&Math.hypot(e.x-f.x,e.y-f.y)<f.r+e.r){
         trueDmg(e,f.d*0.6);if(pf.po_acid)e.acid=3;if(pf.po_slow&&e.k!=='boss')e.slow=Math.max(e.slow||0,0.5);
         if(e.dead&&pf.po_cont&&G.fx.length<60)G.fx.push({k:'pud',x:e.x,y:e.y,r:f.r*0.8,t:0,life:3.5,tick:0,d:f.d,pf});}}}
-      if(f.t>f.life||f.y>H+f.r)f.dead=true;}
+      if(f.t>f.life)f.dead=true;}
     else if(f.k==='sweep'){const F=f.F||{};
       const seg=(RX-LX)/f.n,u=clamp(f.t/f.dur,0,1);
       for(let i=0;i<f.n;i++){const x=LX+seg*(i+(f.dir>0?u:1-u));
